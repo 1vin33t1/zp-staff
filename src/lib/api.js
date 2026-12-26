@@ -1,4 +1,5 @@
 import { getStaffAccessToken } from './authStorage'
+import {staffSession} from './staffSession.js'
 
 export const API_BASE_URL = 'https://api.gramsamruddhi.in'
 export const FILES_BASE_URL = 'https://files.gramsamruddhi.in'
@@ -19,7 +20,16 @@ export const createAuthHeaders = (headers = {}) => {
 }
 
 export const fetchJson = async (path, options = {}) => {
-    const response = await fetch(apiUrl(path), options)
+    const send = token => fetch(apiUrl(path), {
+        ...options,
+        credentials: 'include',
+        headers: {...options.headers, ...(token ? {Authorization: `Bearer ${token}`} : {})},
+    })
+    // OTP endpoints must never recursively attempt refresh.
+    const response = path.startsWith('/auth/') ? await send(null) : await staffSession.request(send)
+    if (response.ok === false || response.status >= 400) {
+        throw Object.assign(new Error(`Request failed with status ${response.status}`), {status: response.status})
+    }
     return response.json()
 }
 

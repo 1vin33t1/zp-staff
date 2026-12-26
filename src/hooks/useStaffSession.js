@@ -1,3 +1,5 @@
+import {staffSession, cancelStaffRefresh, STAFF_SESSION_EXPIRED} from '../lib/staffSession.js'
+import {watchSessionResume} from '../lib/sessionClient.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiUrl } from '../lib/api'
@@ -6,17 +8,14 @@ import {
     clearStaffSession,
     getStaffAccessToken,
     getStaffLastActivity,
-    getStaffLastRefresh,
     getStaffUserEmail,
     setStaffAccessToken,
     setStaffLastActivity,
-    setStaffLastRefresh,
     setStaffUserEmail,
-    setStaffUserInfo,
 } from '../lib/authStorage'
 
 const ACTIVITY_TIMEOUT_MS = 15 * 60 * 1000
-const TOKEN_REFRESH_MS = 5 * 60 * 1000
+const TOKEN_REFRESH_MS = 30_000
 const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'scroll', 'touchstart', 'click']
 
 export const useStaffSession = () => {
@@ -59,6 +58,7 @@ export const useStaffSession = () => {
     }, [])
 
     const clearSessionState = useCallback(() => {
+        cancelStaffRefresh()
         clearStaffSession()
         setIsAuthenticated(false)
         setUserEmail(null)
@@ -67,6 +67,7 @@ export const useStaffSession = () => {
     }, [stopActivityMonitoring, stopTokenRefresh])
 
     const handleLogout = useCallback(async (callApi = true) => {
+        clearSessionState()
         if (callApi) {
             try {
                 await fetch(apiUrl('/auth/logout/zp-staff'), {
@@ -101,36 +102,10 @@ export const useStaffSession = () => {
     const startTokenRefresh = useCallback((hitApiImmediately = false) => {
         const refreshToken = async () => {
             try {
-                const response = await fetch(apiUrl('/auth/refresh/zp-staff'), {
-                    method: 'POST',
-                    credentials: 'include',
-                })
-
-                if (response.status === 401 || response.status === 403) {
-                    handleLogoutRef.current?.(false)
-                    return
-                }
-
-                const data = await response.json()
-
-                // The user may have logged out while this request was in
-                // flight; persisting the response would resurrect the session.
-                if (!getStaffAccessToken()) {
-                    return
-                }
-
-                if (data.accessToken) {
-                    setStaffAccessToken(data.accessToken)
-                    setStaffUserEmail(data.user)
-                    setStaffLastRefresh()
-
-                    if (data.meta) {
-                        setStaffUserInfo(data.meta)
-                    }
-                } else {
-                    handleLogoutRef.current?.(false)
-                }
+                await staffSession.ensure()
             } catch (error) {
+                // Invalid refresh sessions emit STAFF_SESSION_EXPIRED. Offline/5xx
+                // retain the UI session and are retried on the next tick/resume.
                 console.error('Token refresh failed:', error)
             }
         }
@@ -145,6 +120,7 @@ export const useStaffSession = () => {
     }, [])
 
     const handleLogin = useCallback((email, accessToken, redirectTo = '/zp-staff/dashboard') => {
+        cancelStaffRefresh()
         setStaffAccessToken(accessToken)
         setStaffUserEmail(email)
         setIsAuthenticated(true)
@@ -200,15 +176,7 @@ export const useStaffSession = () => {
         setUserEmail(email)
         startActivityMonitoring()
 
-        let lastRefreshString = getStaffLastRefresh()
-        if (!lastRefreshString) {
-            setStaffLastRefresh()
-            lastRefreshString = new Date(Date.now() - TOKEN_REFRESH_MS).toISOString()
-        }
-
-        const lastRefresh = new Date(lastRefreshString)
-        const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000)
-        startTokenRefresh(lastRefresh < twoMinutesAgo)
+        startTokenRefresh(true)
         setAuthReady(true)
 
         return () => {
@@ -222,6 +190,24 @@ export const useStaffSession = () => {
         stopActivityMonitoring,
         stopTokenRefresh,
     ])
+
+    useEffect(() => {
+        const expired = () => handleLogoutRef.current?.(false)
+        window.addEventListener(STAFF_SESSION_EXPIRED, expired)
+        const stopResume = watchSessionResume(async () => {
+            if (!getStaffAccessToken()) return
+            const elapsed = Date.now() - new Date(getStaffLastActivity()).getTime()
+            if (!Number.isFinite(elapsed) || elapsed >= ACTIVITY_TIMEOUT_MS) {
+                await handleLogoutRef.current?.(true)
+                return
+            }
+            await staffSession.ensure()
+        })
+        return () => {
+            window.removeEventListener(STAFF_SESSION_EXPIRED, expired)
+            stopResume()
+        }
+    }, [])
 
     return {
         getInactivityTime,

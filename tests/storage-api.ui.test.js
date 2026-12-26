@@ -1,3 +1,4 @@
+import {token} from './token.js';
 import {expect, it} from 'vitest';
 import * as storage from '../src/lib/authStorage';
 import {createAuthHeaders, uploadPublicFile, toAbsoluteFileUrl} from '../src/lib/api';
@@ -39,12 +40,12 @@ it('auth headers use the staff token and preserve caller headers', () => {
     expect(createAuthHeaders({'Accept-Language': 'mr'})).toEqual({'Accept-Language': 'mr', Authorization: 'Bearer staff-token'});
 });
 it('public upload uses multipart rather than a forged JSON content type', async () => {
-    storage.setStaffAccessToken('token'); fetch.mockResolvedValue({json: async () => ({result: true, data: 'asset'})});
+    storage.setStaffAccessToken(token('upload')); fetch.mockResolvedValue({json: async () => ({result: true, data: 'asset'})});
     const file = new File(['test'], 'test.pdf', {type: 'application/pdf'});
     await uploadPublicFile(file);
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe('https://api.gramsamruddhi.in/upload');
-    expect(options.headers).toEqual({'X-Bucket-Name': 'public', Authorization: 'Bearer token'});
+    expect(options.headers).toEqual({'X-Bucket-Name': 'public', Authorization: `Bearer ${token('upload')}`});
     expect(options.body.get('file').name).toBe('test.pdf');
 });
 it.each([[null, ''], ['', ''], ['abc', 'https://files.gramsamruddhi.in/abc'], ['https://example.invalid/doc', 'https://example.invalid/doc']])( 'file URL mapping preserves valid absolute destinations (%j)', (value, expected) => expect(toAbsoluteFileUrl(value)).toBe(expected));
