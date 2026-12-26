@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createAuthHeaders, fetchJson, toAbsoluteFileUrl } from '../lib/api'
 import { formatDateDisplay } from '../lib/date'
@@ -24,28 +24,24 @@ const ViewApplication = () => {
     const [selectedVillage, setSelectedVillage] = useState('')
     const [selectedStatus, setSelectedStatus] = useState('')
 
-    const fetchApplications = useCallback(async () => {
-        try {
-            const data = await fetchJson('/zp-staff/applications', {
-                method: 'GET',
-                headers: createAuthHeaders(),
-            })
-
-            if (data.result && data.data && data.data.applicationList) {
-                setApplications(Array.isArray(data.data.applicationList) ? data.data.applicationList : [])
-            } else {
+    useEffect(() => {
+        const controller = new AbortController()
+        fetchJson('/zp-staff/applications', {
+            method: 'GET',
+            headers: createAuthHeaders(),
+            signal: controller.signal,
+        }).then(data => {
+            if (!data.result || !Array.isArray(data.data?.applicationList)) {
                 throw new Error('Invalid response format')
             }
-        } catch {
-            setError('Failed to load applications. Please try again.')
-        } finally {
-            setLoading(false)
-        }
+            setApplications(data.data.applicationList)
+        }).catch(() => {
+            if (!controller.signal.aborted) setError('Failed to load applications. Please try again.')
+        }).finally(() => {
+            if (!controller.signal.aborted) setLoading(false)
+        })
+        return () => controller.abort()
     }, [])
-
-    useEffect(() => {
-        fetchApplications()
-    }, [fetchApplications])
 
     const getStatusColor = (status = '') => {
         switch (String(status).toLowerCase()) {
@@ -281,6 +277,17 @@ const ViewApplication = () => {
                                         >
                                             View Details
                                         </button>
+
+                                        {app.allowCorrigendum && (
+                                            <div className="corrigendum-action">
+                                                <button
+                                                    className="apply-btn btn-corrigendum"
+                                                    onClick={() => navigate(`/zp-staff/${app.id}/corrigendum`)}
+                                                >
+                                                    Add/Edit Corrigendum
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>

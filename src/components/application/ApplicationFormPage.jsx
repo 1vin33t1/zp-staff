@@ -11,6 +11,7 @@ import { naturalSort } from '../../lib/sort'
 import ConfirmModal from '../ui/ConfirmModal'
 import InlineMessage from '../ui/InlineMessage'
 import PageLoader from '../ui/PageLoader'
+import FileUploadField from './FileUploadField'
 import './ApplicationFormPage.css'
 
 const FORM_COPY = {
@@ -95,40 +96,6 @@ const CheckboxGrid = ({ items, selectedItems, onChange }) => {
         </div>
     )
 }
-
-const FileUploadField = ({
-    id,
-    label,
-    value,
-    accept,
-    isUploading,
-    isDisabled,
-    onUpload,
-}) => (
-    <div className="form-field">
-        <label className="form-label">
-            {label} <span className="required">*</span>
-        </label>
-        <div className="upload-section">
-            <input
-                type="file"
-                id={id}
-                onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    // Clear so re-selecting the same file fires onChange again.
-                    event.target.value = ''
-                    onUpload(file)
-                }}
-                accept={accept}
-                disabled={isUploading || isDisabled}
-            />
-            <label htmlFor={id} className={`upload-btn ${value ? 'uploaded' : ''}`}>
-                {isUploading ? 'Uploading...' : value ? 'Uploaded' : `Upload ${label}`}
-            </label>
-            {value && <div className="upload-filename">{value}</div>}
-        </div>
-    </div>
-)
 
 const getTalukaOptions = (postedTaluka) => {
     return Array.isArray(postedTaluka) ? postedTaluka : []

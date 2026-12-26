@@ -118,7 +118,17 @@
 }
 
 .upload-section input[type="file"] {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.upload-section input[type="file"]:focus-visible + .upload-btn {
+    outline: 3px solid #2e7d32;
+    outline-offset: 3px;
 }
 
 .upload-btn {

@@ -7,6 +7,7 @@ import PageLoader from './components/ui/PageLoader'
 import ApplicantDetail from './pages/ApplicantDetail'
 import ApplicantHistory from './pages/ApplicantHistory'
 import Applicants from './pages/Applicants'
+import Corrigendum from './pages/Corrigendum'
 import CreateApplication from './pages/CreateApplication'
 import Dashboard from './pages/Dashboard'
 import EditApplication from './pages/EditApplication'
@@ -35,6 +36,7 @@ function App() {
         { path: '/zp-staff/profile', element: <Profile /> },
         { path: '/zp-staff/:applicationId/applicants', element: <Applicants /> },
         { path: '/zp-staff/:applicationId/edit', element: <EditApplication /> },
+        { path: '/zp-staff/:applicationId/corrigendum', element: <Corrigendum /> },
         { path: '/zp-staff/:applicationId/applicants/:applicantId', element: <ApplicantDetail /> },
         { path: '/zp-staff/:applicationId/publish-prelim', element: <PublishMerit /> },
         { path: '/zp-staff/:applicationId/publish-final-result', element: <PublishFinalResult /> },

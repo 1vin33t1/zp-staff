@@ -273,6 +273,19 @@
     border-color: #9ca3af;
 }
 
+.corrigendum-action {
+    flex-basis: 100%;
+}
+
+.btn-corrigendum {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.btn-corrigendum:hover {
+    background-color: #bbf7d0;
+}
+
 /* disabled */
 .btn-edit-application.disabled,
 .card-actions button:disabled {
